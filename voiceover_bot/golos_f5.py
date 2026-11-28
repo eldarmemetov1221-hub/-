@@ -34,6 +34,8 @@ def wer(ref, hyp):
 def spoken(t):
     t = t.replace("«", "").replace("»", "").replace(" - ", ", ").replace(" — ", ", ")
     t = re.sub(r"^(Первый|Второй|Третий|Четвёртый|Пятый): ", lambda m: m.group(1) + " вариант. ", t)
+    # a capital letter alone is a car's name ("машина Б") - but "В"/"А" at the start of a sentence before a word is a preposition / conjunction ("В каком случае")
+    t = re.sub(r"(?:^|(?<=[.!?:]\s))В(?=\s+[а-яё]{2,})", "в", t)
     t = re.sub(r"(?<![А-Яа-яЁё])Б(?![а-яё])", "бэ", t)
     t = re.sub(r"(?<![А-Яа-яЁё])В(?![а-яё])", "вэ", t)
     t = re.sub(r"(?<![А-Яа-яЁё])А(?![а-яё])", "а", t)
