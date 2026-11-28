@@ -1,6 +1,6 @@
 """Озвучка голосом автора через F5-TTS (русская модель) с ручной расстановкой ударений (RUAccent).
 
-Запуск:  python golos_f5.py lines.json ref.wav "текст референса" outdir [speed] [nfe]
+Запуск:  python golos_f5.py lines.json golos/ref_eldar.wav "$(cat golos/ref_eldar.txt)" outdir [speed=1.0] [nfe=32]
 - ударения ставит RUAccent ("автомоб+иля"), буквы А/Б/В читаются как "а/бэ/вэ" и не тянутся ("Аааэ");
 - каждая фраза режется на короткие куски, результат проверяется распознаванием речи, лишнее обрезается.
 lines.json - фразы по порядку; outdir/001.mp3 ... - готовые клипы. Готовые клипы пропускаются (можно продолжать после обрыва).
@@ -69,7 +69,7 @@ def chunks(t):
     return out
 
 
-def main(lines_json, ref, ref_text, outdir, speed=1.08, nfe=18, tempo=1.0):
+def main(lines_json, ref, ref_text, outdir, speed=1.0, nfe=32, tempo=1.0):
     from ruaccent import RUAccent
     from faster_whisper import WhisperModel
     from f5_tts.api import F5TTS
@@ -145,4 +145,4 @@ def main(lines_json, ref, ref_text, outdir, speed=1.08, nfe=18, tempo=1.0):
 
 if __name__ == "__main__":
     a = sys.argv
-    main(a[1], a[2], a[3], a[4], float(a[5]) if len(a) > 5 else 1.08, int(a[6]) if len(a) > 6 else 18)
+    main(a[1], a[2], a[3], a[4], float(a[5]) if len(a) > 5 else 1.0, int(a[6]) if len(a) > 6 else 32)
