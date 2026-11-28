@@ -336,7 +336,14 @@ async def build_timeline(a, head, beats, sc, work):
             t += await say(f"{ORD[i] if i < len(ORD) else i + 1}: {o}", t) + 0.3
         else:
             t += 0.5
-    TL["timer"] = [-10, 0]
+    tsec = int(getattr(a, "timer", 0) or 0)
+    if tsec > 0:                                # countdown "think" with ticks after the options are read
+        t += 0.2
+        ticks = str(work / "ticks.wav"); make_ticks(tsec, ticks)
+        clips.append((t, ticks)); TL["timer"] = [round(t, 3), tsec]
+        t += tsec
+    else:
+        TL["timer"] = [-10, 0]
     t += 0.5
     TL["cardOut"] = round(t, 3)
     t += 0.5
@@ -554,6 +561,7 @@ def main():
     ap.add_argument("--promo-text", default="Кстати! Переходи по ссылке в моём профиле. Там закрытый канал, где я разобрал все 800 вопросов простым и понятным языком.")
     ap.add_argument("--promo-cap", default="ВСЕ *800 ВОПРОСОВ* - В _TG-БОТЕ_")
     ap.add_argument("--promo-pos", choices=["mid", "end", "both"], default="mid", help="когда показывать рекламу: в середине, в конце или и там и там")
+    ap.add_argument("--timer", type=int, default=0, help="секунд на обратный отсчёт после вариантов (0 - без таймера)")
     ap.add_argument("--music", default=None, help="фоновая музыка (mp3): тихо под голосом, во время речи приглушается")
     ap.add_argument("--music-vol", type=float, default=0.5, help="громкость музыки относительно файла (0.5 = тихо)")
     ap.add_argument("--keep-fps", action="store_true", help="на слабом сервере не снижать кадры/с (плавнее, но дольше)")
