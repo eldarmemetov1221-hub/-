@@ -109,7 +109,7 @@ def main(lines_json, ref, ref_text, outdir, speed=1.0, nfe=32, tempo=1.0):
             for n in range(3):
                 fn = os.path.join(tmp, f"c_{i}_{k}_{n}.wav")
                 f5.infer(ref_file=ref, ref_text=ref_text, gen_text=accent(text), nfe_step=nfe, speed=speed, file_wave=fn,
-                         remove_silence=False, seed=1000 * i + 10 * k + n, fix_duration=ref_dur + est_duration(text, speed) * (1.0 + 0.08 * n))
+                         remove_silence=False, seed=1000 * i + 10 * k + n + int(os.environ.get("F5_SEED", "0")), fix_duration=ref_dur + est_duration(text, speed) * (1.0 + 0.08 * n))
                 seg, _ = asr.transcribe(fn, language="ru", word_timestamps=True)
                 hw = [(norm(x.word)[0] if norm(x.word) else "", x.start, x.end) for s in seg for x in s.words]
                 cut = tend = None
@@ -121,7 +121,7 @@ def main(lines_json, ref, ref_text, outdir, speed=1.0, nfe=32, tempo=1.0):
                         elif letter_end:
                             cut, tend = j, hw[j][2] + 0.38 * trail + 0.06   # the short tokens after the last real word, then stop
                         else:
-                            cut, tend = j, hw[j][2] + 0.1
+                            cut, tend = j, hw[j][2] + 0.3          # recogniser marks word ends early: 0.1 s ate endings ("прям", "Кст")
                         break
                 w = 1.0 if cut is None or cut < 0 else wer(" ".join(core), " ".join(h for h, _, _ in hw[:cut + 1]))
                 if best is None or w < best[0]:
