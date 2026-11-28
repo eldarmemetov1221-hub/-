@@ -76,7 +76,15 @@ def main(lines_json, ref, ref_text, outdir, speed=1.0, nfe=32, tempo=1.0):
     acc = RUAccent()
     acc.load(omograph_model_size="turbo3.1", use_dictionary=True, tiny_mode=False)
     f5 = F5TTS(model="F5TTS_v1_Base", ckpt_file=CKPT, vocab_file=VOCAB, device="cpu")
-    asr = WhisperModel("small", device="cpu", compute_type="int8")
+    asr = WhisperModel(os.environ.get("F5_ASR", "medium"), device="cpu", compute_type="int8")   # medium hears swallowed words better than small
+    import numpy as _np, librosa as _lr
+
+    def pitch(fn):
+        """Median and 95th percentile of the voice pitch: shouty takes jump far above the speaker's usual ~150 Hz."""
+        y, sr = _lr.load(fn, sr=16000)
+        f0, v, _ = _lr.pyin(y, fmin=60, fmax=450, sr=sr, frame_length=1024)
+        f = f0[v & ~_np.isnan(f0)]
+        return (float(_np.median(f)), float(_np.percentile(f, 95))) if len(f) > 5 else (150.0, 200.0)
     lines = json.load(open(lines_json, encoding="utf-8"))
     os.makedirs(outdir, exist_ok=True)
     tmp = os.path.join(outdir, "_t")
@@ -106,12 +114,13 @@ def main(lines_json, ref, ref_text, outdir, speed=1.0, nfe=32, tempo=1.0):
                 trail += 1
             core = refw[:len(refw) - trail] if letter_end else refw
             best = None
-            for n in range(3):
+            for n in range(4):
                 fn = os.path.join(tmp, f"c_{i}_{k}_{n}.wav")
                 f5.infer(ref_file=ref, ref_text=ref_text, gen_text=accent(text), nfe_step=nfe, speed=speed, file_wave=fn,
-                         remove_silence=False, seed=1000 * i + 10 * k + n + int(os.environ.get("F5_SEED", "0")), fix_duration=ref_dur + est_duration(text, speed) * (1.0 + 0.08 * n))
+                         remove_silence=False, seed=1000 * i + 10 * k + n + int(os.environ.get("F5_SEED", "0")), fix_duration=ref_dur + est_duration(text, speed) * (1.08 + 0.06 * n))   # a bit of extra time: rushed takes swallow words
                 seg, _ = asr.transcribe(fn, language="ru", word_timestamps=True)
-                hw = [(norm(x.word)[0] if norm(x.word) else "", x.start, x.end) for s in seg for x in s.words]
+                words_of = [x for s in seg for x in s.words]
+                hw = [(norm(x.word)[0] if norm(x.word) else "", x.start, x.end) for x in words_of]
                 cut = tend = None
                 target = CARRIER if carrier else core[-1]
                 for j in range(len(hw) - 1, -1, -1):
@@ -124,9 +133,13 @@ def main(lines_json, ref, ref_text, outdir, speed=1.0, nfe=32, tempo=1.0):
                             cut, tend = j, hw[j][2] + 0.3          # recogniser marks word ends early: 0.1 s ate endings ("прям", "Кст")
                         break
                 w = 1.0 if cut is None or cut < 0 else wer(" ".join(core), " ".join(h for h, _, _ in hw[:cut + 1]))
-                if best is None or w < best[0]:
-                    best = (w, fn, tend)
-                if w <= 0.1:
+                med, p95 = pitch(fn)
+                mumble = sum(1 for x in words_of if len("".join(norm(x.word))) > 2 and x.probability < 0.55)   # words the recogniser barely made out
+                score = w + max(0, med - 165) / 40 + max(0, p95 - 230) / 60 + 0.15 * mumble     # wrong words, shouting, mumbling
+                print(f"   try {n}: wer {w:.2f} F0 {med:.0f}/{p95:.0f} mumble {mumble} -> {score:.2f}", flush=True)
+                if best is None or score < best[0]:
+                    best = (score, fn, tend)
+                if score <= 0.1:
                     break
             w, fn, tend = best
             outw = fn + ".ok.wav"
@@ -136,7 +149,10 @@ def main(lines_json, ref, ref_text, outdir, speed=1.0, nfe=32, tempo=1.0):
             print(i, k, "wer", round(w, 2), "|", ch[:45], flush=True)
         ins = sum([["-i", f] for f in files], [])
         fl = "".join(f"[{n}:a]apad=pad_dur=0.05[a{n}];" for n in range(len(files))) + "".join(f"[a{n}]" for n in range(len(files))) \
-            + f"concat=n={len(files)}:v=0:a=1,atempo={tempo},loudnorm=I=-16:TP=-1.5:LRA=9[o]"
+            + f"concat=n={len(files)}:v=0:a=1,atempo={tempo}," \
+            + "acompressor=threshold=-20dB:ratio=3:attack=8:release=120:makeup=2," \
+            + "highshelf=f=5500:g=-3,deesser=i=0.4,loudnorm=I=-16:TP=-1.5:LRA=7[o]"
+        # compressor evens out loud bursts, the high shelf and de-esser take the harsh edge off
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *ins, "-filter_complex", fl, "-map", "[o]", "-ar", "44100",
                         "-c:a", "libmp3lame", "-q:a", "2", dest], check=True)
         print("line", i, "done", round(time.time() - t0), flush=True)
