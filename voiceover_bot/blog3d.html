@@ -1040,6 +1040,7 @@ function sticker(text, cx, cy, bg, fg, s, rotA) {
   ov.save(); ov.translate(cx, cy); ov.rotate(rotA); ov.scale(s, s);
   ov.shadowColor = "rgba(0,0,0,.35)"; ov.shadowBlur = 18; rrect(-w / 2, -h / 2, w, h, 12); ov.fillStyle = bg; ov.fill(); ov.shadowBlur = 0;
   ov.font = font; ov.textAlign = "left"; ov.textBaseline = "middle"; drawLines(L, 0, 3, lh); ov.restore();
+  return h;
 }
 function tag(x, y, sub, title, s, color) {
   if (s <= 0) return;
@@ -1276,8 +1277,8 @@ window.renderAt = (t) => {
   if (TL.hookText && t < TL.cardIn + 0.4) {
     const fade = 1 - clamp((t - TL.cardIn) / 0.4);
     ov.globalAlpha = fade;
-    sticker(TL.hookText, W / 2, 330, "#E53935", "#fff", popK(t, 0.2), -0.04);
-    sticker("ВОПРОС ПДД", W / 2, 470, LIME, "#111", popK(t, 0.8), 0.03);
+    const hh = sticker(TL.hookText, W / 2, 330, "#E53935", "#fff", popK(t, 0.2), -0.04) || 120;
+    sticker("ВОПРОС ПДД", W / 2, Math.max(470, 330 + hh / 2 + 75), LIME, "#111", popK(t, 0.8), 0.03);   // below a long hook, not on top of it
     ov.globalAlpha = 1;
   }
   cardPhase(t);
