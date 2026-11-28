@@ -51,23 +51,31 @@ def est_duration(text, speed):
 
 
 def chunks(t):
-    out = []
+    """Pieces to generate in one go: whole sentences, short ones glued together (a lone "Кстати!" gets squeezed
+    and swallowed, and every seam kills the live intonation); a sentence longer than MAXW words is split at commas."""
+    maxw = int(os.environ.get("F5_MAXW", "20"))
+    parts = []
     for s in re.split(r"(?<=[.!?])\s+", t):
         s = s.strip()
         if not s:
             continue
-        if len(s.split()) > 11 and "," in s:
-            acc, cur = [], ""
+        if len(s.split()) > maxw and "," in s:
+            cur = ""
             for p in [p.strip() for p in re.split(r"(?<=,)\s+", s)]:
-                if cur and len((cur + " " + p).split()) > 11:
-                    acc.append(cur)
+                if cur and len((cur + " " + p).split()) > maxw:
+                    parts.append(cur)
                     cur = p
                 else:
                     cur = (cur + " " + p).strip()
-            acc.append(cur)
-            out += acc
+            parts.append(cur)
         else:
-            out.append(s)
+            parts.append(s)
+    out = []
+    for p in parts:
+        if out and len((out[-1] + " " + p).split()) <= maxw:
+            out[-1] = out[-1] + " " + p
+        else:
+            out.append(p)
     return out
 
 
